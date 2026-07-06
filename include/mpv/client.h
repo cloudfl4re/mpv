@@ -399,6 +399,23 @@ MPV_EXPORT const char *mpv_error_string(int error);
 MPV_EXPORT void mpv_free(void *data);
 
 /**
+ * Return metadata for available mpv and libavfilter audio/video filters as a
+ * JSON document.
+ *
+ * This is a custom libmpv extension. It reads native filter descriptors
+ * directly and does not use commands or properties.
+ *
+ * @param type NULL, "" or "all" for both video and audio filters; "vf" for
+ *             video filters; "af" for audio filters.
+ * @param name Optional filter name. NULL or "" lists all matching filters.
+ *             libavfilter filters that collide with builtin mpv names use the
+ *             same "lavfi-" prefix accepted by mpv filter syntax.
+ * @return A talloc-allocated UTF-8 JSON string, or NULL on invalid input or
+ *         allocation/serialization failure. Free the result with mpv_free().
+ */
+MPV_EXPORT char *mpv_filter_info_json(const char *type, const char *name);
+
+/**
  * Return the name of this client handle. Every client has its own unique
  * name, which is mostly used for user interface purposes.
  *
@@ -1939,6 +1956,8 @@ MPV_DEFINE_SYM_PTR(mpv_error_string)
 #define mpv_error_string pfn_mpv_error_string
 MPV_DEFINE_SYM_PTR(mpv_free)
 #define mpv_free pfn_mpv_free
+MPV_DEFINE_SYM_PTR(mpv_filter_info_json)
+#define mpv_filter_info_json pfn_mpv_filter_info_json
 MPV_DEFINE_SYM_PTR(mpv_client_name)
 #define mpv_client_name pfn_mpv_client_name
 MPV_DEFINE_SYM_PTR(mpv_client_id)

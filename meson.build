@@ -169,6 +169,7 @@ sources = files(
     'player/command.c',
     'player/configfiles.c',
     'player/external_files.c',
+    'player/filter_info.c',
     'player/loadfile.c',
     'player/main.c',
     'player/misc.c',
