@@ -108,10 +108,63 @@ MPV_EXPORT void mpv_set_audio_output_callback(
     mpv_audio_output_cb_fn cb,
     void *userdata);
 
+typedef enum mpv_audio_output_cb_event {
+    MPV_AUDIO_OUTPUT_CB_EVENT_DATA   = 0,
+    MPV_AUDIO_OUTPUT_CB_EVENT_RESET  = 1,
+    MPV_AUDIO_OUTPUT_CB_EVENT_PAUSE  = 2,
+    MPV_AUDIO_OUTPUT_CB_EVENT_RESUME = 3,
+    MPV_AUDIO_OUTPUT_CB_EVENT_UNINIT = 4,
+} mpv_audio_output_cb_event;
+
+typedef enum mpv_audio_output_cb_planar_flags {
+    MPV_AUDIO_OUTPUT_CB_PLANAR_LEFT  = 1 << 0,
+    MPV_AUDIO_OUTPUT_CB_PLANAR_RIGHT = 1 << 1,
+    MPV_AUDIO_OUTPUT_CB_PLANAR_MONO  = 1 << 2,
+} mpv_audio_output_cb_planar_flags;
+
+typedef struct mpv_audio_output_cb_ex_info {
+    uint32_t struct_size;
+    int event;
+    int format;
+    int sample_rate;
+    int channels;
+    int samples;
+    uint64_t bytes;
+    uint64_t sequence;
+    uint64_t reset_epoch;
+    uint64_t dropped_samples;
+    uint64_t channel_mask;
+    int channel_layout[MPV_AUDIO_OUTPUT_CB_MAX_CHANNELS];
+    int planar_mask;
+    int reserved0;
+    uint64_t planar_bytes;
+    const int16_t *left_pcm;
+    const int16_t *right_pcm;
+    const int16_t *mono_pcm;
+} mpv_audio_output_cb_ex_info;
+
+typedef void (*mpv_audio_output_cb_ex_fn)(
+    void *userdata,
+    const void *data,
+    const mpv_audio_output_cb_ex_info *info);
+
+MPV_EXPORT void mpv_set_audio_output_callback_ex(
+    mpv_handle *ctx,
+    mpv_audio_output_cb_ex_fn cb,
+    void *userdata);
+
+MPV_EXPORT void mpv_set_audio_output_callback_delay(
+    mpv_handle *ctx,
+    double delay_seconds);
+
 #ifdef MPV_CPLUGIN_DYNAMIC_SYM
 
 MPV_DEFINE_SYM_PTR(mpv_set_audio_output_callback)
 #define mpv_set_audio_output_callback pfn_mpv_set_audio_output_callback
+MPV_DEFINE_SYM_PTR(mpv_set_audio_output_callback_ex)
+#define mpv_set_audio_output_callback_ex pfn_mpv_set_audio_output_callback_ex
+MPV_DEFINE_SYM_PTR(mpv_set_audio_output_callback_delay)
+#define mpv_set_audio_output_callback_delay pfn_mpv_set_audio_output_callback_delay
 
 #endif
 

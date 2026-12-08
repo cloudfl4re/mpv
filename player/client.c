@@ -85,8 +85,12 @@ struct mp_client_api {
     mp_cond audio_output_cb_done;
     mpv_audio_output_cb_fn audio_output_cb;
     void *audio_output_cb_userdata;
+    mpv_audio_output_cb_ex_fn audio_output_cb_ex;
+    void *audio_output_cb_ex_userdata;
     int audio_output_cb_active;
     bool audio_output_cb_changing;
+    double audio_output_cb_external_delay;
+    double audio_output_cb_external_delay_ts;
 
     mp_cond video_output_cb_done;
     mpv_video_output_cb_fn video_output_cb;
@@ -193,6 +197,7 @@ void mp_clients_init(struct MPContext *mpctx)
     mpctx->clients = talloc_ptrtype(NULL, mpctx->clients);
     *mpctx->clients = (struct mp_client_api) {
         .mpctx = mpctx,
+        .audio_output_cb_external_delay = -1.0,
     };
     mpctx->global->client_api = mpctx->clients;
     mp_mutex_init(&mpctx->clients->lock);
@@ -2228,10 +2233,69 @@ void mpv_set_audio_output_callback(mpv_handle *ctx, mpv_audio_output_cb_fn cb,
     mp_mutex_unlock(&clients->lock);
 }
 
+void mpv_set_audio_output_callback_ex(mpv_handle *ctx,
+                                      mpv_audio_output_cb_ex_fn cb,
+                                      void *userdata)
+{
+    struct mp_client_api *clients = ctx->clients;
+
+    mp_mutex_lock(&clients->lock);
+    while (clients->audio_output_cb_changing)
+        mp_cond_wait(&clients->audio_output_cb_done, &clients->lock);
+    clients->audio_output_cb_changing = true;
+    while (clients->audio_output_cb_active)
+        mp_cond_wait(&clients->audio_output_cb_done, &clients->lock);
+    clients->audio_output_cb_ex = cb;
+    clients->audio_output_cb_ex_userdata = userdata;
+    if (!cb)
+        clients->audio_output_cb_external_delay = -1.0;
+    clients->audio_output_cb_changing = false;
+    mp_cond_broadcast(&clients->audio_output_cb_done);
+    mp_mutex_unlock(&clients->lock);
+}
+
+void mpv_set_audio_output_callback_delay(mpv_handle *ctx, double delay_seconds)
+{
+    struct mp_client_api *clients = ctx->clients;
+
+    mp_mutex_lock(&clients->lock);
+    if (!isfinite(delay_seconds) || delay_seconds < 0.0) {
+        clients->audio_output_cb_external_delay = -1.0;
+        clients->audio_output_cb_external_delay_ts = 0.0;
+    } else {
+        clients->audio_output_cb_external_delay = MPCLAMP(delay_seconds, 0.0, 2.0);
+        clients->audio_output_cb_external_delay_ts = mp_time_sec();
+    }
+    mp_mutex_unlock(&clients->lock);
+}
+
 bool mp_client_audio_output_cb_registered(struct mp_client_api *ca)
 {
     mp_mutex_lock(&ca->lock);
-    bool res = ca->audio_output_cb && !ca->audio_output_cb_changing;
+    bool res = (ca->audio_output_cb || ca->audio_output_cb_ex) &&
+               !ca->audio_output_cb_changing;
+    mp_mutex_unlock(&ca->lock);
+    return res;
+}
+
+bool mp_client_audio_output_cb_ex_registered(struct mp_client_api *ca)
+{
+    mp_mutex_lock(&ca->lock);
+    bool res = ca->audio_output_cb_ex && !ca->audio_output_cb_changing;
+    mp_mutex_unlock(&ca->lock);
+    return res;
+}
+
+double mp_client_audio_output_cb_get_external_delay(struct mp_client_api *ca,
+                                                    double now_sec)
+{
+    mp_mutex_lock(&ca->lock);
+    double res = -1.0;
+    if (ca->audio_output_cb_external_delay >= 0.0 &&
+        (now_sec - ca->audio_output_cb_external_delay_ts) <= 0.5)
+    {
+        res = ca->audio_output_cb_external_delay;
+    }
     mp_mutex_unlock(&ca->lock);
     return res;
 }
@@ -2247,6 +2311,30 @@ bool mp_client_audio_output_cb_call(struct mp_client_api *ca, const void *data,
 
     mpv_audio_output_cb_fn cb = ca->audio_output_cb;
     void *userdata = ca->audio_output_cb_userdata;
+    ca->audio_output_cb_active += 1;
+    mp_mutex_unlock(&ca->lock);
+
+    cb(userdata, data, info);
+
+    mp_mutex_lock(&ca->lock);
+    ca->audio_output_cb_active -= 1;
+    if (!ca->audio_output_cb_active)
+        mp_cond_broadcast(&ca->audio_output_cb_done);
+    mp_mutex_unlock(&ca->lock);
+    return true;
+}
+
+bool mp_client_audio_output_cb_ex_call(struct mp_client_api *ca, const void *data,
+                                       const mpv_audio_output_cb_ex_info *info)
+{
+    mp_mutex_lock(&ca->lock);
+    if (!ca->audio_output_cb_ex || ca->audio_output_cb_changing) {
+        mp_mutex_unlock(&ca->lock);
+        return false;
+    }
+
+    mpv_audio_output_cb_ex_fn cb = ca->audio_output_cb_ex;
+    void *userdata = ca->audio_output_cb_ex_userdata;
     ca->audio_output_cb_active += 1;
     mp_mutex_unlock(&ca->lock);
 

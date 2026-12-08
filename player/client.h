@@ -57,8 +57,13 @@ bool mp_streamcb_lookup(struct mpv_global *g, const char *protocol,
                         void **out_user_data, mpv_stream_cb_open_ro_fn *out_fn);
 
 bool mp_client_audio_output_cb_registered(struct mp_client_api *ca);
+bool mp_client_audio_output_cb_ex_registered(struct mp_client_api *ca);
 bool mp_client_audio_output_cb_call(struct mp_client_api *ca, const void *data,
                                     const mpv_audio_output_cb_info *info);
+bool mp_client_audio_output_cb_ex_call(struct mp_client_api *ca, const void *data,
+                                       const mpv_audio_output_cb_ex_info *info);
+double mp_client_audio_output_cb_get_external_delay(struct mp_client_api *ca,
+                                                    double now_sec);
 
 bool mp_client_video_output_cb_registered(struct mp_client_api *ca);
 bool mp_client_video_output_cb_call(struct mp_client_api *ca, const void *data,

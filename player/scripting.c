@@ -368,6 +368,8 @@ static void init_sym_table(struct mp_script_args *args, void *lib) {
     INIT_SYM(mpv_hook_continue);
     INIT_SYM(mpv_get_wakeup_pipe);
     INIT_SYM(mpv_set_audio_output_callback);
+    INIT_SYM(mpv_set_audio_output_callback_ex);
+    INIT_SYM(mpv_set_audio_output_callback_delay);
     INIT_SYM(mpv_set_video_output_callback);
 
     INIT_SYM(mpv_render_context_create);
